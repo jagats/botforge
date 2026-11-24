@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.core.rate_limiter import limiter
 from app.core.security import create_access_token
 from app.db.session import SessionLocal
+from app.models.tenant import Tenant
 from app.schemas.admin import BrandCreateRequest
 from app.services.admin_service import onboard_brand
 
@@ -25,6 +26,52 @@ _rate_limiter.limiter = _rate_limiter.InMemoryRateLimiter()
 import app.services.semantic_cache as _semantic_cache  # noqa: E402
 _semantic_cache._redis = None
 _semantic_cache._redis_init = True  # mark initialized-and-disabled
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _purge_test_tenants():
+    """Remove tenants the suite provisions into the live DB, so test data never leaks
+    into the real brand list. Pre-existing tenants (e.g. roast-and-root, system-admin)
+    are snapshotted and preserved; only tenants created during the run are deleted,
+    along with their Qdrant vectors.
+    """
+    db = SessionLocal()
+    try:
+        preexisting = {row[0] for row in db.query(Tenant.id).all()}
+    finally:
+        db.close()
+
+    yield
+
+    db = SessionLocal()
+    try:
+        created = [row[0] for row in db.query(Tenant.id).all() if row[0] not in preexisting]
+        if created:
+            db.query(Tenant).filter(Tenant.id.in_(created)).delete(synchronize_session=False)
+            db.commit()
+    except Exception:
+        db.rollback()
+    finally:
+        db.close()
+
+    # Best-effort purge of the test tenants' vectors from the shared Qdrant collection.
+    try:
+        from qdrant_client.http import models
+        from app.core.qdrant import get_qdrant_client
+        if preexisting:
+            get_qdrant_client().delete(
+                collection_name=settings.QDRANT_COLLECTION_NAME,
+                points_selector=models.FilterSelector(
+                    filter=models.Filter(must_not=[
+                        models.FieldCondition(
+                            key="tenant_id",
+                            match=models.MatchAny(any=[str(t) for t in preexisting]),
+                        )
+                    ])
+                ),
+            )
+    except Exception:
+        pass
 
 
 @pytest.fixture(autouse=True)
