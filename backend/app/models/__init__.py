@@ -9,6 +9,7 @@ from app.models.document_chunk import DocumentChunk
 from app.models.chat_session import ChatSession
 from app.models.chat_message import ChatMessage
 from app.models.audit_log import AuditLog
+from app.models.plan import Plan
 
 __all__ = [
     "Base",
@@ -20,4 +21,5 @@ __all__ = [
     "ChatSession",
     "ChatMessage",
     "AuditLog",
+    "Plan",
 ]

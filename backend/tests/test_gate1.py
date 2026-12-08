@@ -8,6 +8,7 @@ from app.core.config import settings
 from app.core.rate_limiter import limiter
 from app.db.session import SessionLocal
 from app.main import app
+from app.models.plan import Plan
 from app.models.tenant import Tenant
 from tests.conftest import provision_test_brand
 
@@ -77,30 +78,36 @@ def test_login_lockout_after_repeated_failures():
 
 
 def test_document_quota_enforced():
-    """Uploading past the plan's document limit returns 402."""
+    """Uploading past the plan's document limit (from the DB plan) returns 402."""
     limiter.reset()
+    # Create a DB plan with a document limit of 1 and put the brand on it.
+    plan_name = f"quota1_{uuid.uuid4().hex[:6]}"
+    db = SessionLocal()
+    try:
+        db.add(Plan(name=plan_name, max_documents=1, max_messages_per_month=None, is_active=True))
+        db.commit()
+    finally:
+        db.close()
+
     brand = provision_test_brand(
-        company_name="Quota Co", email=f"quota_{uuid.uuid4().hex[:8]}@example.com"
+        company_name="Quota Co",
+        email=f"quota_{uuid.uuid4().hex[:8]}@example.com",
+        plan=plan_name,
     )
     headers = {"Authorization": f"Bearer {brand['access_token']}"}
 
-    original = dict(settings.PLAN_MAX_DOCUMENTS)
-    settings.PLAN_MAX_DOCUMENTS = {**original, "starter": 1}
-    try:
-        first = client.post(
-            "/api/v1/documents/faq",
-            json={"title": "Doc 1", "faq_text": "This is the first knowledge entry."},
-            headers=headers,
-        )
-        assert first.status_code == 202
+    first = client.post(
+        "/api/v1/documents/faq",
+        json={"title": "Doc 1", "faq_text": "This is the first knowledge entry."},
+        headers=headers,
+    )
+    assert first.status_code == 202
 
-        second = client.post(
-            "/api/v1/documents/faq",
-            json={"title": "Doc 2", "faq_text": "This is the second knowledge entry."},
-            headers=headers,
-        )
-        assert second.status_code == 402
-        assert "limit" in second.json()["detail"].lower()
-    finally:
-        settings.PLAN_MAX_DOCUMENTS = original
-        limiter.reset()
+    second = client.post(
+        "/api/v1/documents/faq",
+        json={"title": "Doc 2", "faq_text": "This is the second knowledge entry."},
+        headers=headers,
+    )
+    assert second.status_code == 402
+    assert "limit" in second.json()["detail"].lower()
+    limiter.reset()
