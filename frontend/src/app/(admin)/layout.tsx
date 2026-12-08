@@ -38,6 +38,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 >
                   Client Brands
                 </Link>
+                <Link
+                  href="/admin/plans"
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+                    pathname.startsWith("/admin/plans")
+                      ? "bg-[#40916c] text-[#ffffff] shadow-xs"
+                      : "text-[#3f5e50] hover:text-[#1b4332] hover:bg-[#f1faee]"
+                  }`}
+                >
+                  Plans
+                </Link>
               </nav>
             </div>
 
