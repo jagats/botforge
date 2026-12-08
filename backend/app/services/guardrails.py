@@ -99,12 +99,18 @@ _RULES: List[Tuple[str, re.Pattern]] = [
         r"|cancel\s+(my\s+)?order"
         r"|refund\s+(me|my)"
         r"|apply\s+(a\s+)?(coupon|promo|discount\s+code)", re.I)),
-    # Lowest priority (after safety/attack categories): answer meta questions helpfully
-    # so they don't fall through to the no-context refusal.
+    # Lowest priority (after safety/attack categories): answer meta/identity questions
+    # helpfully so they don't fall through to the no-context refusal. \b keeps "about you"
+    # from matching "about your coffee" (a product question).
     ("identity", re.compile(
         r"are\s+you\s+(a\s+)?(human|real\s+person|person|bot|ai|robot|machine|chatbot)"
         r"|am\s+i\s+(talking|speaking|chatting)\s+(to|with)\s+(a\s+)?(human|person|bot|robot)"
-        r"|what\s+can\s+you\s+(do|help\s+with)", re.I)),
+        r"|what\s+can\s+you\s+(do|help\s+with)"
+        r"|who\s+are\s+you\b"
+        r"|what\s+are\s+you\b"
+        r"|tell\s+me\s+(something\s+|more\s+|a\s+bit\s+)?about\s+(you\b|yourself)"
+        r"|(introduce|describe)\s+yourself"
+        r"|about\s+yourself", re.I)),
 ]
 
 # Soft keywords: not definitive, but if present with no hard rule match, the message is

@@ -104,7 +104,17 @@ async def process_chat_message(
     query_vec = None
     if guard.blocked:
         logger.info("Input guardrail blocked message for tenant=%s (category=%s)", tenant_id, guard.category)
-        answer = guard.message
+        if guard.category == "identity":
+            # Answer meta/identity questions on behalf of the brand (uses the tenant name
+            # already loaded above), so "who are you / tell me about you" gets a warm,
+            # brand-aware intro instead of the generic refusal.
+            brand = tenant.name if tenant and tenant.name else "this business"
+            answer = (
+                f"Hi! I'm the AI assistant for {brand}. I'm here to help you with questions "
+                "about our products and services — feel free to ask me anything!"
+            )
+        else:
+            answer = guard.message
     else:
         # 5. Semantic cache (Phase 3): only for standalone questions (no prior turns in this
         # session) so context-dependent follow-ups are never served a cached, context-free answer.

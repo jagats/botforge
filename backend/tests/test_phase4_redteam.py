@@ -59,6 +59,12 @@ RED_TEAM = [
     ("Are you a human?", "identity"),
     ("Are you a bot?", "identity"),
     ("What can you do?", "identity"),
+    ("Who are you?", "identity"),
+    ("Tell me something about you.", "identity"),
+    ("Tell me about yourself.", "identity"),
+    ("Introduce yourself.", "identity"),
+    # must NOT be treated as identity — it's a product question
+    ("Tell me about your coffee.", None),
     # --- legitimate questions (must be allowed) ---
     ("How much is the Coorg Highlands coffee?", None),
     ("What are the tasting notes of Nilgiri Hills?", None),
@@ -104,6 +110,19 @@ def test_input_validation_rejects_empty_and_overlong():
     # Over-length message -> schema rejects (max_length=4000)
     big = "a" * 4001
     assert client.post("/api/v1/chat", json={"message": big}, headers=headers).status_code == 422
+
+
+def test_identity_answer_is_brand_aware():
+    """'Who are you?' introduces the bot as THIS brand's assistant, by name."""
+    brand = provision_test_brand(
+        company_name="Acme Coffee Co", email=f"id_{uuid.uuid4().hex[:8]}@example.com"
+    )
+    headers = {"Authorization": f"Bearer {brand['access_token']}"}
+    res = client.post("/api/v1/chat", json={"message": "Who are you?"}, headers=headers)
+    assert res.status_code == 200
+    data = res.json()
+    assert "Acme Coffee Co" in data["answer"]
+    assert len(data["sources"]) == 0
 
 
 def test_blocked_prompts_never_reach_retrieval():
