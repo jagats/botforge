@@ -6,6 +6,7 @@ from app.core.config import settings
 from app.core.rate_limiter import limiter
 from app.core.security import create_access_token
 from app.db.session import SessionLocal
+from app.models.plan import Plan
 from app.models.tenant import Tenant
 from app.schemas.admin import BrandCreateRequest
 from app.services.admin_service import onboard_brand
@@ -38,6 +39,7 @@ def _purge_test_tenants():
     db = SessionLocal()
     try:
         preexisting = {row[0] for row in db.query(Tenant.id).all()}
+        preexisting_plans = {row[0] for row in db.query(Plan.name).all()}
     finally:
         db.close()
 
@@ -48,7 +50,11 @@ def _purge_test_tenants():
         created = [row[0] for row in db.query(Tenant.id).all() if row[0] not in preexisting]
         if created:
             db.query(Tenant).filter(Tenant.id.in_(created)).delete(synchronize_session=False)
-            db.commit()
+        # Remove test-created plans too, keeping the seeded ones (trial/starter/pro).
+        new_plans = [row[0] for row in db.query(Plan.name).all() if row[0] not in preexisting_plans]
+        if new_plans:
+            db.query(Plan).filter(Plan.name.in_(new_plans)).delete(synchronize_session=False)
+        db.commit()
     except Exception:
         db.rollback()
     finally:

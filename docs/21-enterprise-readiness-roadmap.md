@@ -1,0 +1,40 @@
+# 21 — Enterprise-Readiness Roadmap
+
+> **Status:** Living roadmap. Captures the gap between the current (hardened MVP+) platform and an enterprise-grade SaaS, and the order we'll close it.
+> **Date:** 2026-12-08
+
+## Where we are
+The platform is a well-hardened MVP+: strict multi-tenancy, security gates 0–4, input/output guardrails, semantic cache, red-team suite, and a production-ready RAG bot. It is **not yet enterprise-grade** — the pillars below are missing.
+
+## Roadmap (in priority order)
+
+### 1. Plan management — ⏳ IN PROGRESS (this change)
+Make subscription plans a real, superadmin-managed entity instead of hardcoded strings.
+- **Problem:** `tenant.plan` is a free-text column; plan limits are hardcoded in `config.py` (`PLAN_MAX_DOCUMENTS`, `PLAN_MAX_MESSAGES_PER_MONTH`). A superadmin cannot add/update/delete plans without a code change + redeploy.
+- **This change (backend):** `Plan` DB table + migration (seed trial/starter/pro from current values), superadmin CRUD API (`/api/v1/admin/plans`), quotas read limits from the DB plan (fallback to config defaults). Deleting a plan that brands use is blocked (deactivate instead). `null` limit = unlimited.
+- **Next:** superadmin "Plans" page UI in the dashboard; attach price fields to feed billing.
+
+### 2. Payments & billing — ❌ later
+Recurring subscriptions on top of plans: Stripe integration, invoices, usage metering (`usage_events` table), overage/proration, trial→paid, upgrade/downgrade flows.
+
+### 3. Enterprise authentication — ❌ later
+SSO (SAML / OIDC) — the top enterprise requirement — plus MFA/2FA, SCIM provisioning, JWT revocation / token versioning, and granular roles/permissions beyond the current three string roles.
+
+### 4. Team & user management — ❌ later
+Multiple users per brand, invite flow, role assignment UI, and API key rotation/revocation (today each tenant has one static public key).
+
+### 5. Analytics & bot depth — ❌ later
+Conversation analytics (volume, deflection rate, top/unanswered questions, CSAT), 👍/👎 feedback, conversation export, human handoff / live-agent escalation, SSE streaming, multi-channel (WhatsApp/Slack).
+
+### 6. Reliability, scale & compliance — ❌ later
+Durable job queue for ingestion (Celery/RQ — today's `BackgroundTasks` are lost on restart), Postgres RLS (defense-in-depth isolation), observability (metrics, error tracking, alerting), backups/DR, and GDPR/data-retention + right-to-erasure + SOC2 posture.
+
+### 7. Multiple bot types — ❌ later (see [`19-multi-bot-architecture.md`](19-multi-bot-architecture.md))
+Introduce the `bots` entity and BotType registry so a tenant can run several bot types (RAG support, lead-gen, FAQ-only, tool-using) and channels. **Do this before onboarding a second bot type** — retrofitting `bot_id` after real data exists is costly.
+
+## Notes
+- Each item is independent enough to ship on its own branch/PR.
+- Plan management (1) is the foundation for billing (2).
+- The full gap analysis that produced this list is in the conversation; this doc is the actionable summary.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
