@@ -58,8 +58,9 @@ _FORMAT = {
         "Avoid bullet lists unless the visitor asks for a list."
     ),
     "bullets": (
-        "Layout: use bullet points (lines starting with '- ') for lists of items or steps, "
-        "with a one-line intro sentence."
+        "Layout: present the answer as a bullet list. Write one short intro sentence, then "
+        "one fact per bullet, each line starting with '- '. Use bullets even for short "
+        "answers whenever there is more than one fact."
     ),
 }
 
