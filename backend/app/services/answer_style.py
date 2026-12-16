@@ -1,0 +1,116 @@
+"""Brand-configurable answer style (tone, length, formatting).
+
+A brand picks slider/option values; the server maps each value to a FIXED, pre-written
+instruction. No brand-supplied free text ever reaches the prompt, so this cannot be used
+for prompt injection. The style block is appended after the grounding/safety rules and
+explicitly told never to override them.
+"""
+
+from typing import Optional
+
+from pydantic import ValidationError
+from sqlalchemy.orm import Session
+
+from app.models.plan import Plan
+from app.models.tenant import Tenant
+from app.schemas.bot_settings import BotSettings
+
+TONE_LABELS = {1: "Casual", 2: "Friendly", 3: "Polite", 4: "Professional", 5: "Formal"}
+
+_TONE = {
+    1: (
+        "Tone: casual and relaxed, like chatting with a friend. Start with a short casual "
+        "opener (for example 'Sure thing!' or 'Happy to help!'), use contractions and keep it "
+        "conversational."
+    ),
+    2: (
+        "Tone: warm and friendly. Start with a short friendly phrase (for example "
+        "'Of course!' or 'Happy to help!')."
+    ),
+    3: (
+        "Tone: polite and courteous. Start by thanking the visitor (for example "
+        "'Thank you for asking.') and use 'please' where natural."
+    ),
+    4: (
+        "Tone: professional and businesslike. Lead directly with the answer in neutral, "
+        "precise language; no exclamation marks, filler or chatty phrases."
+    ),
+    5: (
+        "Tone: formal. Open with a formal acknowledgement (for example 'Certainly.' or "
+        "'Very well.'), use formal business language, and avoid contractions, slang and "
+        "exclamation marks."
+    ),
+}
+
+_LENGTH = {
+    1: (
+        "Length: brief. Reply in at most two short sentences and give only what was asked; "
+        "leave out extra details unless the visitor asks for them."
+    ),
+    2: "Length: concise but complete.",
+    3: "Length: detailed — explain fully, but only with facts from the context.",
+}
+
+_FORMAT = {
+    "plain": "Layout: plain conversational text. No lists, no bold and no other markdown.",
+    "paragraphs": (
+        "Layout: short paragraphs of one to three sentences. "
+        "Avoid bullet lists unless the visitor asks for a list."
+    ),
+    "bullets": (
+        "Layout: use bullet points (lines starting with '- ') for lists of items or steps, "
+        "with a one-line intro sentence."
+    ),
+}
+
+# The website chat widget can only render bold, '- ' bullets and paragraphs.
+_RENDER_LIMITS = (
+    "The chat window only supports plain text, **bold**, and bullet lists written as lines "
+    "starting with '- '. Never use headings, tables, numbered lists, links or code blocks."
+)
+
+_HEADER = (
+    "Answer style (chosen by the business). It changes wording and layout only; it never "
+    "overrides the rules above, and you must still answer only from the context:"
+)
+
+
+def build_style_instruction(s: BotSettings) -> str:
+    """Turn validated settings into the style block appended to the system prompt."""
+    lines = [_TONE[s.tone], _LENGTH[s.length], _FORMAT[s.format]]
+    if s.highlight_key_details and s.format != "plain":
+        lines.append("Put key details such as product names, prices and dates in **bold**.")
+    lines.append(
+        "Emojis: use at most one or two fitting emojis per answer."
+        if s.use_emojis
+        else "Emojis: do not use any."
+    )
+    lines.append(_RENDER_LIMITS)
+    return _HEADER + "\n" + "\n".join(f"- {line}" for line in lines)
+
+
+def plan_allows_customization(db: Session, plan_name: str) -> bool:
+    """True if the (active) plan includes the answer_customization feature."""
+    plan = (
+        db.query(Plan)
+        .filter(Plan.name == plan_name, Plan.is_active.is_(True))
+        .first()
+    )
+    return bool(plan and (plan.features or {}).get("answer_customization"))
+
+
+def style_instruction_for_tenant(db: Session, tenant: Optional[Tenant]) -> Optional[str]:
+    """The style block to apply for this tenant, or None to use the platform default.
+
+    None when the brand hasn't saved settings, its plan doesn't include the feature
+    (e.g. downgraded), or the stored settings are somehow invalid.
+    """
+    if not tenant or not tenant.bot_settings:
+        return None
+    if not plan_allows_customization(db, tenant.plan):
+        return None
+    try:
+        settings = BotSettings.model_validate(tenant.bot_settings)
+    except ValidationError:
+        return None
+    return build_style_instruction(settings)

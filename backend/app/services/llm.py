@@ -107,14 +107,52 @@ def _generate_mock_rag_answer(query: str, chunks: List[RetrievedChunk]) -> str:
     return f"Based on your knowledge base: {combined_snippet}"
 
 
+def build_messages(
+    clean_query: str,
+    context_chunks: List[RetrievedChunk],
+    history: Optional[List[Dict[str, str]]] = None,
+    style_instruction: Optional[str] = None,
+) -> List[ChatCompletionMessageParam]:
+    """Assemble the chat messages: system rules (+ brand answer style), history, context, question."""
+    system_content = SYSTEM_PROMPT
+    if style_instruction:
+        # Appended AFTER the rules; the style block itself states it can't override them.
+        system_content = f"{SYSTEM_PROMPT}\n\n{style_instruction}"
+
+    messages: List[ChatCompletionMessageParam] = [
+        {"role": "system", "content": system_content},
+    ]
+
+    # Append recent conversation history (up to last 6 messages)
+    if history:
+        for msg in history[-6:]:
+            role = msg.get("role")
+            content = msg.get("content", "")
+            if role == "user" and content.strip():
+                messages.append({"role": "user", "content": content.strip()})
+            elif role == "assistant" and content.strip():
+                messages.append({"role": "assistant", "content": content.strip()})
+
+    # Provide the retrieved context and the question as separate, clearly delimited
+    # messages so document text can't be mistaken for instructions (finding M-05).
+    context_block = _build_context_block(context_chunks)
+    messages.append({"role": "user", "content": f"<context>\n{context_block}\n</context>"})
+    messages.append(
+        {"role": "user", "content": f"Question: {clean_query}\n\nAnswer using only the context above:"}
+    )
+    return messages
+
+
 async def generate_rag_answer(
     query: str,
     context_chunks: List[RetrievedChunk],
     history: Optional[List[Dict[str, str]]] = None,
+    style_instruction: Optional[str] = None,
 ) -> str:
     """
     Generate an answer grounded strictly in the retrieved context chunks.
     Uses OpenAI GPT-4o if a valid API key is present; otherwise falls back to mock generator.
+    `style_instruction` is the brand's tone/length/format block (see answer_style.py), if any.
     """
     clean_query = query.strip()
     if not clean_query:
@@ -135,30 +173,7 @@ async def generate_rag_answer(
             "OPENAI_API_KEY is not configured and USE_MOCK_AI is false; cannot generate an answer."
         )
 
-    # Build prompt messages
-    context_block = _build_context_block(context_chunks)
-    messages: List[ChatCompletionMessageParam] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-    ]
-
-    # Append recent conversation history (up to last 6 messages)
-    if history:
-        for msg in history[-6:]:
-            role = msg.get("role")
-            content = msg.get("content", "")
-            if role == "user" and content.strip():
-                messages.append({"role": "user", "content": content.strip()})
-            elif role == "assistant" and content.strip():
-                messages.append({"role": "assistant", "content": content.strip()})
-
-    # Provide the retrieved context and the question as separate, clearly delimited
-    # messages so document text can't be mistaken for instructions (finding M-05).
-    messages.append(
-        {"role": "user", "content": f"<context>\n{context_block}\n</context>"}
-    )
-    messages.append(
-        {"role": "user", "content": f"Question: {clean_query}\n\nAnswer using only the context above:"}
-    )
+    messages = build_messages(clean_query, context_chunks, history, style_instruction)
 
     client = _get_openai_client()
     last_exc: Optional[Exception] = None

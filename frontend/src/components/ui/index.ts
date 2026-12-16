@@ -12,6 +12,7 @@ export * from "./Skeleton";
 export * from "./Toast";
 export * from "./Tabs";
 export * from "./Toggle";
+export * from "./Slider";
 export * from "./FileDropzone";
 export * from "./CopyButton";
 export * from "./EmptyState";

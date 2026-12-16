@@ -8,11 +8,19 @@ The platform is a well-hardened MVP+: strict multi-tenancy, security gates 0–4
 
 ## Roadmap (in priority order)
 
-### 1. Plan management — ⏳ IN PROGRESS (this change)
-Make subscription plans a real, superadmin-managed entity instead of hardcoded strings.
-- **Problem:** `tenant.plan` is a free-text column; plan limits are hardcoded in `config.py` (`PLAN_MAX_DOCUMENTS`, `PLAN_MAX_MESSAGES_PER_MONTH`). A superadmin cannot add/update/delete plans without a code change + redeploy.
-- **This change (backend):** `Plan` DB table + migration (seed trial/starter/pro from current values), superadmin CRUD API (`/api/v1/admin/plans`), quotas read limits from the DB plan (fallback to config defaults). Deleting a plan that brands use is blocked (deactivate instead). `null` limit = unlimited.
-- **Next:** superadmin "Plans" page UI in the dashboard; attach price fields to feed billing.
+### 1. Plan management — ✅ DONE
+Subscription plans are a real, superadmin-managed entity instead of hardcoded strings.
+- **Delivered:** `Plan` DB table (seeded trial/starter/pro), superadmin CRUD API (`/api/v1/admin/plans`) and a **Plans** panel in the superadmin portal (add / edit / activate-deactivate / delete). Quotas read limits from the DB plan (fallback to config defaults). Deleting a plan that brands use is blocked (deactivate instead). `null` limit = unlimited.
+- **Plan features (feature flags):** each plan carries a `features` object, so capabilities can be sold per plan. First flag: `answer_customization` (see "Brand answer-style customization" below). Seeded on for starter/pro, off for trial; superadmin toggles it per plan in the Plans panel.
+- **Known gap:** there is no way yet to move an *existing* brand to a different plan (the plan is chosen at onboarding). Add `PATCH /admin/brands/{id}/plan` + a plan picker on the brand page.
+
+### 1b. Brand answer-style customization — ✅ DONE (plan-gated)
+Brands tune how the bot sounds, via **Settings → Answer Style** in their dashboard.
+- **Controls:** tone slider (Casual · Friendly · Polite · Professional · Formal), length slider (Brief · Balanced · Detailed), formatting (Plain text · Short paragraphs · Bullet points), plus "bold key details" and "use emojis" switches.
+- **Safe by design:** each value maps to a fixed, server-side instruction; a brand can never inject free text into the prompt. The style block is appended after the grounding/safety rules and states it can never override them. Formatting is limited to what the widget renders (bold, `- ` bullets, paragraphs).
+- **Plan gating:** only brands whose plan has `answer_customization` can save settings (403 otherwise); saved settings are ignored — not deleted — if the plan later loses the feature. Changing or resetting the style clears that brand's answer cache.
+- **API:** `GET/PUT/DELETE /api/v1/tenants/me/bot-settings`. Stored as `tenants.bot_settings` (JSONB); moves to per-bot config when the multi-bot design (doc 19) is built.
+- **Not covered:** canned replies (refusals, identity intro) keep their fixed wording.
 
 ### 2. Payments & billing — ❌ later
 Recurring subscriptions on top of plans: Stripe integration, invoices, usage metering (`usage_events` table), overage/proration, trial→paid, upgrade/downgrade flows.

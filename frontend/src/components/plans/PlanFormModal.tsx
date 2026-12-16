@@ -35,6 +35,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
   const [maxDocuments, setMaxDocuments] = useState("");
   const [maxMessages, setMaxMessages] = useState("");
   const [isActive, setIsActive] = useState(true);
+  const [answerCustomization, setAnswerCustomization] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // (Re)seed the form whenever it opens or the target plan changes.
@@ -53,6 +54,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
     setMaxDocuments(toStr(plan?.max_documents));
     setMaxMessages(toStr(plan?.max_messages_per_month));
     setIsActive(plan?.is_active ?? true);
+    setAnswerCustomization(plan?.features?.answer_customization ?? false);
   }, [isOpen, plan]);
 
   const numOrNull = (s: string): number | null => {
@@ -80,6 +82,7 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
       currency: currency.trim().toUpperCase() || "INR",
       max_documents: numOrNull(maxDocuments),
       max_messages_per_month: numOrNull(maxMessages),
+      features: { answer_customization: answerCustomization },
       is_active: isActive,
     };
 
@@ -175,6 +178,16 @@ export const PlanFormModal: React.FC<PlanFormModalProps> = ({
             placeholder="Unlimited"
             hint="Empty = unlimited."
           />
+        </div>
+
+        <div className="flex items-center justify-between rounded-xl bg-[#f8fbf9] border border-[#d8f3dc] px-3 py-2.5">
+          <div>
+            <div className="text-xs font-semibold text-[#1b4332]">Answer style customization</div>
+            <div className="text-[11px] text-[#52796f]">
+              Brands on this plan can set the tone, length and formatting of their bot&apos;s answers.
+            </div>
+          </div>
+          <Toggle checked={answerCustomization} onChange={setAnswerCustomization} />
         </div>
 
         <div className="flex items-center justify-between rounded-xl bg-[#f8fbf9] border border-[#d8f3dc] px-3 py-2.5">

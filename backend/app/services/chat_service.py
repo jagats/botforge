@@ -18,6 +18,7 @@ from app.schemas.chat import (
 from app.models.tenant import Tenant
 from app.services import semantic_cache
 from app.services.embedding import generate_embeddings
+from app.services.answer_style import style_instruction_for_tenant
 from app.services.guardrails import screen_input, screen_output
 from app.services.llm import (
     NO_CONTEXT_FALLBACK,
@@ -46,6 +47,9 @@ async def process_chat_message(
     # 0. Enforce the tenant's monthly message quota (finding H-04).
     tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
     enforce_message_quota(db, tenant_id, tenant.plan if tenant else "trial")
+    # The brand's chosen tone/length/format (None = platform default). Honored only while the
+    # plan includes the feature. Cached answers are dropped whenever these settings change.
+    style_instruction = style_instruction_for_tenant(db, tenant)
 
     # 1. Resolve or create session
     if req.session_id:
@@ -150,6 +154,7 @@ async def process_chat_message(
                         query=req.message,
                         context_chunks=chunks,
                         history=history,
+                        style_instruction=style_instruction,
                     )
                     # Price/number guard: never surface a currency amount the context lacks.
                     if contains_ungrounded_amount(answer, [c.text for c in chunks]):

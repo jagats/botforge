@@ -26,6 +26,9 @@ async def lifespan(app: FastAPI):
             init_qdrant_collection()
             seed_superadmin(db)
         finally:
+            # If init failed, the transaction is aborted; roll back first so the unlock can run
+            # and the ORIGINAL error (e.g. a missing migration) isn't masked by a follow-on one.
+            db.rollback()
             db.execute(text("SELECT pg_advisory_unlock(:k)"), {"k": _STARTUP_LOCK_KEY})
             db.commit()
     finally:

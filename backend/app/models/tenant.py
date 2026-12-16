@@ -2,9 +2,9 @@
 
 import uuid
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING, List, Optional
 from sqlalchemy import DateTime, String, Text, text
-from sqlalchemy.dialects.postgresql import ARRAY, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
@@ -36,6 +36,10 @@ class Tenant(Base):
         default=list,
         server_default=text("'{}'::text[]"),
     )
+    # Brand-chosen answer style (tone, length, formatting). NULL = platform default style.
+    # Only honored when the tenant's plan includes `answer_customization`. Will move to the
+    # per-bot config when the multi-bot architecture (docs/19) lands.
+    bot_settings: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

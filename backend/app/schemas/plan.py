@@ -6,6 +6,14 @@ from typing import List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class PlanFeatures(BaseModel):
+    """Feature flags a plan can unlock. Add new keys here as features are gated by plan."""
+
+    answer_customization: bool = Field(
+        False, description="Brand can set answer tone, length and formatting."
+    )
+
+
 class PlanCreateRequest(BaseModel):
     name: str = Field(
         ...,
@@ -21,6 +29,7 @@ class PlanCreateRequest(BaseModel):
     currency: str = Field("INR", min_length=3, max_length=3)
     max_documents: Optional[int] = Field(None, ge=0, description="Document limit; null = unlimited.")
     max_messages_per_month: Optional[int] = Field(None, ge=0, description="Monthly message limit; null = unlimited.")
+    features: PlanFeatures = Field(default_factory=PlanFeatures)
     is_active: bool = True
 
 
@@ -32,6 +41,8 @@ class PlanUpdateRequest(BaseModel):
     currency: Optional[str] = Field(None, min_length=3, max_length=3)
     max_documents: Optional[int] = Field(None, ge=0)
     max_messages_per_month: Optional[int] = Field(None, ge=0)
+    # Only the feature keys you send are changed; others keep their current value.
+    features: Optional[PlanFeatures] = None
     is_active: Optional[bool] = None
 
 
@@ -46,6 +57,7 @@ class PlanResponse(BaseModel):
     currency: str
     max_documents: Optional[int] = None
     max_messages_per_month: Optional[int] = None
+    features: PlanFeatures = Field(default_factory=PlanFeatures)
     is_active: bool
     created_at: datetime
     updated_at: datetime

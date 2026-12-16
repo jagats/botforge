@@ -112,6 +112,7 @@ export default function AdminPlansPage() {
                   <th className="py-2.5 pr-4 font-semibold">Documents</th>
                   <th className="py-2.5 pr-4 font-semibold">Messages / mo</th>
                   <th className="py-2.5 pr-4 font-semibold">Price</th>
+                  <th className="py-2.5 pr-4 font-semibold">Answer style</th>
                   <th className="py-2.5 pr-4 font-semibold">Status</th>
                   <th className="py-2.5 pr-2 font-semibold text-right">Actions</th>
                 </tr>
@@ -128,6 +129,11 @@ export default function AdminPlansPage() {
                     <td className="py-3 pr-4 text-[#2d4a3e]">{fmtLimit(plan.max_documents)}</td>
                     <td className="py-3 pr-4 text-[#2d4a3e]">{fmtLimit(plan.max_messages_per_month)}</td>
                     <td className="py-3 pr-4 text-[#2d4a3e]">{fmtPrice(plan.price_cents, plan.currency)}</td>
+                    <td className="py-3 pr-4">
+                      <Badge variant={plan.features?.answer_customization ? "success" : "neutral"} size="sm">
+                        {plan.features?.answer_customization ? "Included" : "Not included"}
+                      </Badge>
+                    </td>
                     <td className="py-3 pr-4">
                       <Badge variant={plan.is_active ? "success" : "neutral"} size="sm">
                         {plan.is_active ? "Active" : "Inactive"}

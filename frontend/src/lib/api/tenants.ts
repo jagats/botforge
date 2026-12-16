@@ -1,5 +1,5 @@
 import { apiFetch } from "./client";
-import { ApiKey, Tenant } from "@/types";
+import { ApiKey, BotSettings, BotSettingsResponse, Tenant } from "@/types";
 
 export const tenantApi = {
   getProfile: async (): Promise<Tenant> => {
@@ -15,5 +15,22 @@ export const tenantApi = {
 
   getApiKey: async (): Promise<ApiKey> => {
     return apiFetch<ApiKey>("/api/v1/tenants/me/api-key");
+  },
+
+  getBotSettings: async (): Promise<BotSettingsResponse> => {
+    return apiFetch<BotSettingsResponse>("/api/v1/tenants/me/bot-settings");
+  },
+
+  updateBotSettings: async (data: BotSettings): Promise<BotSettingsResponse> => {
+    return apiFetch<BotSettingsResponse>("/api/v1/tenants/me/bot-settings", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  },
+
+  resetBotSettings: async (): Promise<BotSettingsResponse> => {
+    return apiFetch<BotSettingsResponse>("/api/v1/tenants/me/bot-settings", {
+      method: "DELETE",
+    });
   },
 };

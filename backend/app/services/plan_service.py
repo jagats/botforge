@@ -24,6 +24,7 @@ def create_plan(db: Session, req: PlanCreateRequest) -> PlanResponse:
         currency=req.currency.upper(),
         max_documents=req.max_documents,
         max_messages_per_month=req.max_messages_per_month,
+        features=req.features.model_dump(),
         is_active=req.is_active,
     )
     db.add(plan)
@@ -56,6 +57,12 @@ def update_plan(db: Session, plan_id: uuid.UUID, req: PlanUpdateRequest) -> Plan
     data = req.model_dump(exclude_unset=True)
     if "currency" in data and data["currency"]:
         data["currency"] = data["currency"].upper()
+    # Merge feature flags (only the keys sent change) and assign a NEW dict so SQLAlchemy
+    # detects the JSONB change.
+    if "features" in data:
+        incoming = data.pop("features")
+        if incoming:
+            plan.features = {**(plan.features or {}), **incoming}
     for field, value in data.items():
         setattr(plan, field, value)
     db.commit()

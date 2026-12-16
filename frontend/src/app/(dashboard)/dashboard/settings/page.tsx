@@ -4,6 +4,7 @@ import React from "react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { TenantProfileForm } from "@/components/settings/TenantProfileForm";
 import { ApiKeyDisplay } from "@/components/settings/ApiKeyDisplay";
+import { AnswerStyleSettings } from "@/components/settings/AnswerStyleSettings";
 import { WidgetEmbedCode } from "@/components/settings/WidgetEmbedCode";
 
 export default function SettingsPage() {
@@ -20,6 +21,9 @@ export default function SettingsPage() {
 
       {/* Organization Profile Details */}
       <TenantProfileForm />
+
+      {/* Answer tone, length and formatting (plan-gated) */}
+      <AnswerStyleSettings />
 
       {/* Public API Key Card */}
       <ApiKeyDisplay />
