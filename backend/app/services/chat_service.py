@@ -22,6 +22,7 @@ from app.services.answer_style import style_instruction_for_tenant
 from app.services.guardrails import screen_input, screen_output
 from app.services.llm import (
     NO_CONTEXT_FALLBACK,
+    answer_fingerprint,
     contains_ungrounded_amount,
     generate_rag_answer,
 )
@@ -50,6 +51,9 @@ async def process_chat_message(
     # The brand's chosen tone/length/format (None = platform default). Honored only while the
     # plan includes the feature. Cached answers are dropped whenever these settings change.
     style_instruction = style_instruction_for_tenant(db, tenant)
+    # Cache namespace: cached answers are only reused for the exact same style/prompt/model, so
+    # a changed style can never be served an answer written in the old one.
+    cache_ns = answer_fingerprint(style_instruction)
 
     # 1. Resolve or create session
     if req.session_id:
@@ -123,7 +127,7 @@ async def process_chat_message(
         # 5. Semantic cache (Phase 3): only for standalone questions (no prior turns in this
         # session) so context-dependent follow-ups are never served a cached, context-free answer.
         if not history and semantic_cache.is_enabled():
-            cached_payload = semantic_cache.get_exact(tenant_id, req.message)
+            cached_payload = semantic_cache.get_exact(tenant_id, req.message, cache_ns)
             if cached_payload is None:
                 try:
                     vecs = await generate_embeddings([req.message])
@@ -131,7 +135,7 @@ async def process_chat_message(
                 except RuntimeError:
                     query_vec = None
                 if query_vec is not None:
-                    cached_payload = semantic_cache.get_semantic(tenant_id, query_vec)
+                    cached_payload = semantic_cache.get_semantic(tenant_id, query_vec, cache_ns)
 
         if cached_payload is not None:
             logger.info("Semantic cache hit for tenant=%s", tenant_id)
@@ -219,6 +223,7 @@ async def process_chat_message(
                         for s in source_items
                     ],
                 },
+                cache_ns,
             )
 
     assistant_message = ChatMessage(

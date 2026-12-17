@@ -106,25 +106,42 @@ def bump_version(tenant_id: uuid.UUID) -> None:
         logger.warning("Cache version bump failed for tenant=%s: %s", tenant_id, exc)
 
 
-def get_exact(tenant_id: uuid.UUID, message: str) -> Optional[dict]:
+def exact_key(tenant_id: uuid.UUID, version: str, namespace: str, message: str) -> str:
+    """Key for the exact-match layer.
+
+    `namespace` fingerprints everything that shapes an answer besides the question and the
+    documents (model, base prompt, brand style — see llm.answer_fingerprint). A different
+    namespace never matches an older entry, so style changes can't serve stale answers.
+    """
+    digest = hashlib.md5(_norm(message).encode()).hexdigest()
+    return f"sc:ex:{tenant_id}:{version}:{namespace}:{digest}"
+
+
+def semantic_key(tenant_id: uuid.UUID, version: str, namespace: str) -> str:
+    """Key for the semantic layer's list of cached (question vector, answer) pairs."""
+    return f"sc:sem:{tenant_id}:{version}:{namespace}"
+
+
+def get_exact(tenant_id: uuid.UUID, message: str, namespace: str = "default") -> Optional[dict]:
     r = _client()
     if not r:
         return None
     try:
-        key = f"sc:ex:{tenant_id}:{_version(r, tenant_id)}:{hashlib.md5(_norm(message).encode()).hexdigest()}"
-        raw = r.get(key)
+        raw = r.get(exact_key(tenant_id, _version(r, tenant_id), namespace, message))
         return json.loads(raw) if raw else None
     except Exception as exc:  # noqa: BLE001
         logger.warning("Cache get_exact failed: %s", exc)
         return None
 
 
-def get_semantic(tenant_id: uuid.UUID, query_vector: List[float]) -> Optional[dict]:
+def get_semantic(
+    tenant_id: uuid.UUID, query_vector: List[float], namespace: str = "default"
+) -> Optional[dict]:
     r = _client()
     if not r or not query_vector:
         return None
     try:
-        key = f"sc:sem:{tenant_id}:{_version(r, tenant_id)}"
+        key = semantic_key(tenant_id, _version(r, tenant_id), namespace)
         entries = r.lrange(key, 0, -1)
         best, best_payload = settings.SEMANTIC_CACHE_THRESHOLD, None
         for raw in entries:
@@ -143,6 +160,7 @@ def store(
     message: str,
     query_vector: Optional[List[float]],
     payload: dict,
+    namespace: str = "default",
 ) -> None:
     """Cache a safe answer under both the exact and semantic layers."""
     r = _client()
@@ -151,10 +169,9 @@ def store(
     try:
         ver = _version(r, tenant_id)
         ttl = settings.SEMANTIC_CACHE_TTL_SECONDS
-        ex_key = f"sc:ex:{tenant_id}:{ver}:{hashlib.md5(_norm(message).encode()).hexdigest()}"
-        r.set(ex_key, json.dumps(payload), ex=ttl)
+        r.set(exact_key(tenant_id, ver, namespace, message), json.dumps(payload), ex=ttl)
         if query_vector:
-            sem_key = f"sc:sem:{tenant_id}:{ver}"
+            sem_key = semantic_key(tenant_id, ver, namespace)
             r.rpush(sem_key, json.dumps({"v": _encode_vec(query_vector), "p": payload}))
             r.ltrim(sem_key, -settings.SEMANTIC_CACHE_MAX_ENTRIES, -1)
             r.expire(sem_key, ttl)

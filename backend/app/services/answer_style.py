@@ -17,30 +17,41 @@ from app.schemas.bot_settings import BotSettings
 
 TONE_LABELS = {1: "Casual", 2: "Friendly", 3: "Polite", 4: "Professional", 5: "Formal"}
 
+# Tones describe a VOICE (word choice and phrasing), not a fixed opener. A canned greeting on
+# every reply feels robotic, so the tone lines never mandate one (see _NATURAL below).
 _TONE = {
     1: (
-        "Tone: casual and relaxed, like chatting with a friend. Start with a short casual "
-        "opener (for example 'Sure thing!' or 'Happy to help!'), use contractions and keep it "
-        "conversational."
+        "Tone: casual and relaxed, like chatting with a friend. Use everyday words, "
+        "contractions and short, chatty sentences."
     ),
     2: (
-        "Tone: warm and friendly. Start with a short friendly phrase (for example "
-        "'Of course!' or 'Happy to help!')."
+        "Tone: warm and friendly. Use approachable, upbeat wording (for example 'great for' "
+        "or 'you'll enjoy') where it fits."
     ),
     3: (
-        "Tone: polite and courteous. Start by thanking the visitor (for example "
-        "'Thank you for asking.') and use 'please' where natural."
+        "Tone: polite and courteous. Use considerate wording (for example 'please note' or "
+        "'you may wish to') where natural; say thank you or sorry only where the situation "
+        "calls for it."
     ),
     4: (
-        "Tone: professional and businesslike. Lead directly with the answer in neutral, "
-        "precise language; no exclamation marks, filler or chatty phrases."
+        "Tone: professional and businesslike. Use neutral, precise wording; "
+        "no exclamation marks, filler or chatty phrases."
     ),
     5: (
-        "Tone: formal. Open with a formal acknowledgement (for example 'Certainly.' or "
-        "'Very well.'), use formal business language, and avoid contractions, slang and "
+        "Tone: formal. Use formal, respectful business language (for example 'is available', "
+        "'kindly note' or 'we regret that') where relevant; no contractions, slang or "
         "exclamation marks."
     ),
 }
+
+# Keeps the tone natural: courtesy phrases are used where they fit, not stamped on every reply.
+_NATURAL = (
+    "Express the tone mainly through word choice and phrasing. Do not start every reply with "
+    "a greeting, thanks or other courtesy phrase: use one only when it fits naturally (for "
+    "example in the first reply of a conversation, when apologising, or when you cannot help), "
+    "and never repeat an opener you already used earlier in the conversation. Most replies "
+    "should simply begin with the answer."
+)
 
 _LENGTH = {
     1: (
@@ -72,13 +83,14 @@ _RENDER_LIMITS = (
 
 _HEADER = (
     "Answer style (chosen by the business). It changes wording and layout only; it never "
-    "overrides the rules above, and you must still answer only from the context:"
+    "overrides the rules above, and you must still answer only from the context. Apply it to "
+    "this reply even if earlier replies in the conversation were written in a different style:"
 )
 
 
 def build_style_instruction(s: BotSettings) -> str:
     """Turn validated settings into the style block appended to the system prompt."""
-    lines = [_TONE[s.tone], _LENGTH[s.length], _FORMAT[s.format]]
+    lines = [_TONE[s.tone], _NATURAL, _LENGTH[s.length], _FORMAT[s.format]]
     if s.highlight_key_details and s.format != "plain":
         lines.append("Put key details such as product names, prices and dates in **bold**.")
     lines.append(

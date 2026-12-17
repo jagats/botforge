@@ -35,3 +35,20 @@ def test_is_cacheable_rules():
     assert c.is_cacheable("hi", "call 98765 43210 now", fb) is False
     # empty answer -> never cache
     assert c.is_cacheable("hi", "", fb) is False
+
+
+def test_cache_keys_are_namespaced_by_answer_fingerprint():
+    """A different style/prompt fingerprint must never match an older cached answer."""
+    import uuid
+
+    t = uuid.uuid4()
+    a = c.exact_key(t, "3", "styleA", "How much is Coorg?")
+    b = c.exact_key(t, "3", "styleB", "How much is Coorg?")
+    assert a != b
+    # Same style, same (normalised) question -> same key, so real cache hits still work.
+    assert a == c.exact_key(t, "3", "styleA", "  how much is   COORG? ")
+    # Version bumps and tenants still isolate entries.
+    assert a != c.exact_key(t, "4", "styleA", "How much is Coorg?")
+    assert a != c.exact_key(uuid.uuid4(), "3", "styleA", "How much is Coorg?")
+    # Semantic layer is namespaced the same way.
+    assert c.semantic_key(t, "3", "styleA") != c.semantic_key(t, "3", "styleB")

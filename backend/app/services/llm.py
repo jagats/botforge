@@ -1,6 +1,7 @@
 """LLM generation service for grounded RAG answers using OpenAI GPT-4o."""
 
 import asyncio
+import hashlib
 import logging
 import re
 from typing import Dict, List, Optional
@@ -105,6 +106,18 @@ def _generate_mock_rag_answer(query: str, chunks: List[RetrievedChunk]) -> str:
         combined_snippet = combined_snippet[:280].rsplit(" ", 1)[0] + "."
 
     return f"Based on your knowledge base: {combined_snippet}"
+
+
+def answer_fingerprint(style_instruction: Optional[str]) -> str:
+    """Short hash of everything that shapes an answer besides the question and the documents:
+    the model, the base rules and the brand's style block.
+
+    The answer cache is keyed by this, so a changed style (saved settings, a plan gaining or
+    losing the feature) or a changed prompt/model simply stops matching old cached answers —
+    no explicit invalidation and no server restart needed.
+    """
+    material = "\n".join([settings.CHAT_MODEL, SYSTEM_PROMPT, style_instruction or ""])
+    return hashlib.sha1(material.encode("utf-8")).hexdigest()[:12]
 
 
 def build_messages(

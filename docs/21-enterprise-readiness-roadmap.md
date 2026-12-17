@@ -18,7 +18,9 @@ Subscription plans are a real, superadmin-managed entity instead of hardcoded st
 Brands tune how the bot sounds, via **Settings → Answer Style** in their dashboard.
 - **Controls:** tone slider (Casual · Friendly · Polite · Professional · Formal), length slider (Brief · Balanced · Detailed), formatting (Plain text · Short paragraphs · Bullet points), plus "bold key details" and "use emojis" switches.
 - **Safe by design:** each value maps to a fixed, server-side instruction; a brand can never inject free text into the prompt. The style block is appended after the grounding/safety rules and states it can never override them. Formatting is limited to what the widget renders (bold, `- ` bullets, paragraphs).
-- **Plan gating:** only brands whose plan has `answer_customization` can save settings (403 otherwise); saved settings are ignored — not deleted — if the plan later loses the feature. Changing or resetting the style clears that brand's answer cache.
+- **Plan gating:** only brands whose plan has `answer_customization` can save settings (403 otherwise); saved settings are ignored — not deleted — if the plan later loses the feature.
+- **Natural tone:** tones are a voice (word choice and phrasing), not a canned greeting. The bot is told not to open every reply with a greeting or "thank you", to use courtesy only where it fits (first reply, apologising, declining) and never to repeat an opener within a conversation. It is also told to follow the current style even if earlier replies in the chat used another one.
+- **No stale answers:** the answer cache is keyed by a fingerprint of the model, base rules and the brand's style block, so a changed style (settings saved, a plan gaining/losing the feature, even a wording update) can never be served an old cached answer — no explicit clearing and no restart. Document changes still bump a per-brand cache version.
 - **API:** `GET/PUT/DELETE /api/v1/tenants/me/bot-settings`. Stored as `tenants.bot_settings` (JSONB); moves to per-bot config when the multi-bot design (doc 19) is built.
 - **Not covered:** canned replies (refusals, identity intro) keep their fixed wording.
 

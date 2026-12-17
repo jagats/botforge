@@ -50,7 +50,7 @@ def _brand_headers(plan: str):
 # ---------------------------------------------------------------- pure builder
 def test_style_instruction_reflects_settings():
     formal = build_style_instruction(BotSettings(tone=5, length=1, format="plain"))
-    assert "formal" in formal.lower() and "avoid contractions" in formal.lower()
+    assert "formal" in formal.lower() and "no contractions" in formal.lower()
     assert "brief" in formal.lower() and "at most two short sentences" in formal.lower()
     assert "plain conversational text" in formal
     assert "do not use any" in formal.lower()  # emojis off by default
@@ -63,6 +63,35 @@ def test_style_instruction_reflects_settings():
     assert "'- '" in casual  # bullet instruction
     assert "**bold**" in casual
     assert "one or two fitting emojis" in casual
+
+
+def test_tones_never_mandate_a_fixed_opener():
+    """A tone is a voice, not a canned greeting stamped on every reply."""
+    from app.services.answer_style import _TONE
+
+    for text in _TONE.values():
+        lowered = text.lower()
+        assert "start with" not in lowered and "open with" not in lowered and "begin with" not in lowered
+
+    block = build_style_instruction(BotSettings(tone=3))
+    assert "do not start every reply" in block.lower()
+    assert "never repeat an opener" in block.lower()
+
+
+def test_style_overrides_earlier_replies_in_the_conversation():
+    block = build_style_instruction(BotSettings())
+    assert "even if earlier replies in the conversation were written in a different style" in block
+
+
+def test_answer_fingerprint_tracks_style_changes():
+    from app.services.llm import answer_fingerprint
+
+    default = answer_fingerprint(None)
+    formal = answer_fingerprint(build_style_instruction(BotSettings(tone=5)))
+    casual = answer_fingerprint(build_style_instruction(BotSettings(tone=1)))
+    assert len({default, formal, casual}) == 3
+    # Stable for identical input, so legitimate cache hits still happen.
+    assert formal == answer_fingerprint(build_style_instruction(BotSettings(tone=5)))
 
 
 def test_every_tone_and_length_stop_is_distinct():
